@@ -68,27 +68,36 @@ export default function CofrinhoScreen() {
 
       if (!profile?.family_id) return;
 
-      const { data: expensesData } = await supabase
+      const { data: expensesData, error: expensesError } = await supabase
         .from('expenses')
-        .select('id, amount, description, date, categories(name)')
-        .order('date', { ascending: false })
+        .select('id, amount, description, expense_date, category_id, categories(name)')
+        .order('expense_date', { ascending: false })
         .limit(100);
+
+      if (expensesError) {
+        console.error('Error fetching expenses:', expensesError);
+      }
 
       const formattedExpenses: Expense[] =
         expensesData?.map((e: any) => ({
           id: e.id,
-          amount: e.amount,
+          amount: parseFloat(e.amount),
           description: e.description,
-          date: e.date,
+          date: e.expense_date,
           category: e.categories?.name || 'Sem categoria',
         })) || [];
 
       setExpenses(formattedExpenses);
+      console.log('Fetched expenses:', formattedExpenses.length);
 
-      const { data: categoriesData } = await supabase
+      const { data: categoriesData, error: categoriesError } = await supabase
         .from('categories')
-        .select('name, budget_limit')
+        .select('id, name, budget_limit')
         .eq('family_id', profile.family_id);
+
+      if (categoriesError) {
+        console.error('Error fetching categories:', categoriesError);
+      }
 
       const limits: CategoryLimit[] = await Promise.all(
         (categoriesData || []).map(async (cat: any) => {
@@ -97,7 +106,7 @@ export default function CofrinhoScreen() {
             .select('amount')
             .eq('category_id', cat.id);
 
-          const spent = expenseSum?.reduce((sum, e) => sum + e.amount, 0) || 0;
+          const spent = expenseSum?.reduce((sum, e) => sum + parseFloat(e.amount), 0) || 0;
 
           return {
             name: cat.name,
@@ -108,6 +117,7 @@ export default function CofrinhoScreen() {
       );
 
       setCategoryLimits(limits);
+      console.log('Fetched category limits:', limits.length);
     } catch (error) {
       console.error('Error fetching data:', error);
     }
@@ -128,6 +138,10 @@ export default function CofrinhoScreen() {
     setLoading(true);
 
     try {
+      console.log('Sending to AI - Expenses count:', expenses.length);
+      console.log('Sending to AI - Category limits count:', categoryLimits.length);
+      console.log('Expenses data:', JSON.stringify(expenses, null, 2));
+
       const apiUrl = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/functions/v1/cofrinho-chat`;
       const headers = {
         Authorization: `Bearer ${process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY}`,
