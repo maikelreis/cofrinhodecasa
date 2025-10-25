@@ -92,7 +92,7 @@ export default function CofrinhoScreen() {
 
       const { data: categoriesData, error: categoriesError } = await supabase
         .from('categories')
-        .select('id, name, budget_limit')
+        .select('id, name, limit_amount')
         .eq('family_id', profile.family_id);
 
       if (categoriesError) {
@@ -107,7 +107,7 @@ export default function CofrinhoScreen() {
 
         return {
           name: cat.name,
-          limit: cat.budget_limit || 0,
+          limit: parseFloat(cat.limit_amount) || 0,
           spent,
         };
       });
@@ -131,13 +131,58 @@ export default function CofrinhoScreen() {
     };
 
     setMessages((prev) => [...prev, userMessage]);
+    const messageText = inputText;
     setInputText('');
     setLoading(true);
 
     try {
-      console.log('Sending to AI - Expenses count:', expenses.length);
-      console.log('Sending to AI - Category limits count:', categoryLimits.length);
-      console.log('Expenses data:', JSON.stringify(expenses, null, 2));
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('family_id')
+        .eq('id', user?.id)
+        .maybeSingle();
+
+      if (!profile?.family_id) {
+        throw new Error('Family not found');
+      }
+
+      const { data: expensesData } = await supabase
+        .from('expenses')
+        .select('id, amount, description, expense_date, category_id, categories(name)')
+        .order('expense_date', { ascending: false })
+        .limit(100);
+
+      const freshExpenses: Expense[] =
+        expensesData?.map((e: any) => ({
+          id: e.id,
+          amount: parseFloat(e.amount),
+          description: e.description,
+          date: e.expense_date,
+          category: e.categories?.name || 'Sem categoria',
+        })) || [];
+
+      const { data: categoriesData } = await supabase
+        .from('categories')
+        .select('id, name, limit_amount')
+        .eq('family_id', profile.family_id);
+
+      const freshCategoryLimits: CategoryLimit[] = (categoriesData || []).map((cat: any) => {
+        const categoryExpenses = freshExpenses.filter(
+          (exp) => exp.category === cat.name
+        );
+        const spent = categoryExpenses.reduce((sum, exp) => sum + exp.amount, 0);
+
+        return {
+          name: cat.name,
+          limit: parseFloat(cat.limit_amount) || 0,
+          spent,
+        };
+      });
+
+      console.log('Sending to AI - Expenses count:', freshExpenses.length);
+      console.log('Sending to AI - Category limits count:', freshCategoryLimits.length);
+      console.log('Expenses data:', JSON.stringify(freshExpenses, null, 2));
+      console.log('Category limits data:', JSON.stringify(freshCategoryLimits, null, 2));
 
       const apiUrl = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/functions/v1/cofrinho-chat`;
       const headers = {
@@ -149,9 +194,9 @@ export default function CofrinhoScreen() {
         method: 'POST',
         headers,
         body: JSON.stringify({
-          message: inputText,
-          expenses,
-          categoryLimits,
+          message: messageText,
+          expenses: freshExpenses,
+          categoryLimits: freshCategoryLimits,
         }),
       });
 
