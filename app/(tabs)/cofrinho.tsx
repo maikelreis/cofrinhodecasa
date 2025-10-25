@@ -99,25 +99,22 @@ export default function CofrinhoScreen() {
         console.error('Error fetching categories:', categoriesError);
       }
 
-      const limits: CategoryLimit[] = await Promise.all(
-        (categoriesData || []).map(async (cat: any) => {
-          const { data: expenseSum } = await supabase
-            .from('expenses')
-            .select('amount')
-            .eq('category_id', cat.id);
+      const limits: CategoryLimit[] = (categoriesData || []).map((cat: any) => {
+        const categoryExpenses = formattedExpenses.filter(
+          (exp) => exp.category === cat.name
+        );
+        const spent = categoryExpenses.reduce((sum, exp) => sum + exp.amount, 0);
 
-          const spent = expenseSum?.reduce((sum, e) => sum + parseFloat(e.amount), 0) || 0;
-
-          return {
-            name: cat.name,
-            limit: cat.budget_limit || 0,
-            spent,
-          };
-        })
-      );
+        return {
+          name: cat.name,
+          limit: cat.budget_limit || 0,
+          spent,
+        };
+      });
 
       setCategoryLimits(limits);
-      console.log('Fetched category limits:', limits.length);
+      console.log('Fetched category limits:', limits);
+      console.log('Category limits count:', limits.length);
     } catch (error) {
       console.error('Error fetching data:', error);
     }
