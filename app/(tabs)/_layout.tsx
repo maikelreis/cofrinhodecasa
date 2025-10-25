@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router';
-import { Home, PlusCircle, PieChart, Settings, FolderOpen } from 'lucide-react-native';
+import { Home, PlusCircle, PieChart, Settings, FolderOpen, PiggyBank } from 'lucide-react-native';
 import { Image, View, StyleSheet } from 'react-native';
 
 export default function TabLayout() {
@@ -55,6 +55,13 @@ export default function TabLayout() {
         options={{
           title: 'Categories',
           tabBarIcon: ({ size, color }) => <FolderOpen size={size} color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="cofrinho"
+        options={{
+          title: 'Cofrinho',
+          tabBarIcon: ({ size, color }) => <PiggyBank size={size} color={color} />,
         }}
       />
       <Tabs.Screen

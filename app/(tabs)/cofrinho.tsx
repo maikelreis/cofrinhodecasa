@@ -1,0 +1,339 @@
+import React, { useState, useEffect, useRef } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TextInput,
+  TouchableOpacity,
+  ScrollView,
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+} from 'react-native';
+import { Send, PiggyBank } from 'lucide-react-native';
+import { supabase } from '@/lib/supabase';
+import { useAuth } from '@/contexts/AuthContext';
+import { format, startOfMonth, endOfMonth, startOfYear, endOfYear, startOfWeek, endOfWeek } from 'date-fns';
+
+type Message = {
+  id: string;
+  text: string;
+  isUser: boolean;
+  timestamp: Date;
+};
+
+type Expense = {
+  id: string;
+  amount: number;
+  description: string;
+  date: string;
+  category: string;
+};
+
+type CategoryLimit = {
+  name: string;
+  limit: number;
+  spent: number;
+};
+
+export default function CofrinhoScreen() {
+  const { user } = useAuth();
+  const [messages, setMessages] = useState<Message[]>([
+    {
+      id: '1',
+      text: 'Olá! 👋 Eu sou o Cofrinho, seu assistente financeiro pessoal! Como posso te ajudar hoje?',
+      isUser: false,
+      timestamp: new Date(),
+    },
+  ]);
+  const [inputText, setInputText] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [expenses, setExpenses] = useState<Expense[]>([]);
+  const [categoryLimits, setCategoryLimits] = useState<CategoryLimit[]>([]);
+  const scrollViewRef = useRef<ScrollView>(null);
+
+  useEffect(() => {
+    if (user) {
+      fetchExpensesAndLimits();
+    }
+  }, [user]);
+
+  const fetchExpensesAndLimits = async () => {
+    try {
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('family_id')
+        .eq('id', user?.id)
+        .maybeSingle();
+
+      if (!profile?.family_id) return;
+
+      const { data: expensesData } = await supabase
+        .from('expenses')
+        .select('id, amount, description, date, categories(name)')
+        .order('date', { ascending: false })
+        .limit(100);
+
+      const formattedExpenses: Expense[] =
+        expensesData?.map((e: any) => ({
+          id: e.id,
+          amount: e.amount,
+          description: e.description,
+          date: e.date,
+          category: e.categories?.name || 'Sem categoria',
+        })) || [];
+
+      setExpenses(formattedExpenses);
+
+      const { data: categoriesData } = await supabase
+        .from('categories')
+        .select('name, budget_limit')
+        .eq('family_id', profile.family_id);
+
+      const limits: CategoryLimit[] = await Promise.all(
+        (categoriesData || []).map(async (cat: any) => {
+          const { data: expenseSum } = await supabase
+            .from('expenses')
+            .select('amount')
+            .eq('category_id', cat.id);
+
+          const spent = expenseSum?.reduce((sum, e) => sum + e.amount, 0) || 0;
+
+          return {
+            name: cat.name,
+            limit: cat.budget_limit || 0,
+            spent,
+          };
+        })
+      );
+
+      setCategoryLimits(limits);
+    } catch (error) {
+      console.error('Error fetching data:', error);
+    }
+  };
+
+  const sendMessage = async () => {
+    if (!inputText.trim() || loading) return;
+
+    const userMessage: Message = {
+      id: Date.now().toString(),
+      text: inputText,
+      isUser: true,
+      timestamp: new Date(),
+    };
+
+    setMessages((prev) => [...prev, userMessage]);
+    setInputText('');
+    setLoading(true);
+
+    try {
+      const apiUrl = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/functions/v1/cofrinho-chat`;
+      const headers = {
+        Authorization: `Bearer ${process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY}`,
+        'Content-Type': 'application/json',
+      };
+
+      const response = await fetch(apiUrl, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          message: inputText,
+          expenses,
+          categoryLimits,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to get response from Cofrinho');
+      }
+
+      const data = await response.json();
+
+      const aiMessage: Message = {
+        id: (Date.now() + 1).toString(),
+        text: data.message,
+        isUser: false,
+        timestamp: new Date(),
+      };
+
+      setMessages((prev) => [...prev, aiMessage]);
+    } catch (error) {
+      console.error('Error:', error);
+      const errorMessage: Message = {
+        id: (Date.now() + 1).toString(),
+        text: 'Desculpe, tive um problema ao processar sua mensagem. Tente novamente! 😅',
+        isUser: false,
+        timestamp: new Date(),
+      };
+      setMessages((prev) => [...prev, errorMessage]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={100}
+    >
+      <View style={styles.header}>
+        <PiggyBank size={32} color="#22c55e" />
+        <Text style={styles.headerTitle}>Cofrinho</Text>
+        <Text style={styles.headerSubtitle}>Seu assistente financeiro</Text>
+      </View>
+
+      <ScrollView
+        ref={scrollViewRef}
+        style={styles.messagesContainer}
+        contentContainerStyle={styles.messagesContent}
+        onContentSizeChange={() => scrollViewRef.current?.scrollToEnd({ animated: true })}
+      >
+        {messages.map((message) => (
+          <View
+            key={message.id}
+            style={[
+              styles.messageBubble,
+              message.isUser ? styles.userBubble : styles.aiBubble,
+            ]}
+          >
+            <Text style={[styles.messageText, message.isUser ? styles.userText : styles.aiText]}>
+              {message.text}
+            </Text>
+            <Text style={styles.timestamp}>
+              {format(message.timestamp, 'HH:mm')}
+            </Text>
+          </View>
+        ))}
+        {loading && (
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator size="small" color="#22c55e" />
+            <Text style={styles.loadingText}>Cofrinho está pensando...</Text>
+          </View>
+        )}
+      </ScrollView>
+
+      <View style={styles.inputContainer}>
+        <TextInput
+          style={styles.input}
+          value={inputText}
+          onChangeText={setInputText}
+          placeholder="Pergunte ao Cofrinho..."
+          placeholderTextColor="#666"
+          multiline
+          maxLength={500}
+          editable={!loading}
+        />
+        <TouchableOpacity
+          style={[styles.sendButton, (!inputText.trim() || loading) && styles.sendButtonDisabled]}
+          onPress={sendMessage}
+          disabled={!inputText.trim() || loading}
+        >
+          <Send size={24} color={!inputText.trim() || loading ? '#666' : '#22c55e'} />
+        </TouchableOpacity>
+      </View>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#000000',
+  },
+  header: {
+    padding: 20,
+    alignItems: 'center',
+    borderBottomWidth: 1,
+    borderBottomColor: '#22c55e',
+  },
+  headerTitle: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#22c55e',
+    marginTop: 8,
+  },
+  headerSubtitle: {
+    fontSize: 14,
+    color: '#666',
+    marginTop: 4,
+  },
+  messagesContainer: {
+    flex: 1,
+  },
+  messagesContent: {
+    padding: 16,
+  },
+  messageBubble: {
+    maxWidth: '80%',
+    padding: 12,
+    borderRadius: 16,
+    marginBottom: 12,
+  },
+  userBubble: {
+    alignSelf: 'flex-end',
+    backgroundColor: '#22c55e',
+  },
+  aiBubble: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#1a1a1a',
+    borderWidth: 1,
+    borderColor: '#333',
+  },
+  messageText: {
+    fontSize: 16,
+    lineHeight: 22,
+  },
+  userText: {
+    color: '#000000',
+  },
+  aiText: {
+    color: '#ffffff',
+  },
+  timestamp: {
+    fontSize: 11,
+    color: '#666',
+    marginTop: 4,
+    alignSelf: 'flex-end',
+  },
+  loadingContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 8,
+  },
+  loadingText: {
+    color: '#666',
+    marginLeft: 8,
+    fontSize: 14,
+  },
+  inputContainer: {
+    flexDirection: 'row',
+    padding: 16,
+    borderTopWidth: 1,
+    borderTopColor: '#333',
+    alignItems: 'flex-end',
+  },
+  input: {
+    flex: 1,
+    backgroundColor: '#1a1a1a',
+    borderRadius: 20,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    color: '#ffffff',
+    fontSize: 16,
+    maxHeight: 100,
+    marginRight: 8,
+  },
+  sendButton: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#1a1a1a',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  sendButtonDisabled: {
+    opacity: 0.5,
+  },
+});
