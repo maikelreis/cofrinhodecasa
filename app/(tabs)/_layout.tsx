@@ -1,7 +1,9 @@
 import { Tabs } from 'expo-router';
 import { Home, PlusCircle, PieChart, Settings, FolderOpen, PiggyBank } from 'lucide-react-native';
-import { Image, View, StyleSheet, TouchableOpacity, Text } from 'react-native';
+import { Image, View, StyleSheet, TouchableOpacity } from 'react-native';
 import { useLanguage } from '@/contexts/LanguageContext';
+import USFlag from '@/assets/images/Flag_of_the_United_States.svg';
+import BrazilFlag from '@/assets/images/Flag_of_Brazil.svg';
 
 export default function TabLayout() {
   const { language, setLanguage, t } = useLanguage();
@@ -20,13 +22,13 @@ export default function TabLayout() {
               style={[styles.flagButton, language === 'en' && styles.flagButtonActive]}
               onPress={() => setLanguage('en')}
             >
-              <Text style={styles.flagText}>🇺🇸</Text>
+              <USFlag width={32} height={20} />
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.flagButton, language === 'pt' && styles.flagButtonActive]}
               onPress={() => setLanguage('pt')}
             >
-              <Text style={styles.flagText}>🇧🇷</Text>
+              <BrazilFlag width={32} height={20} />
             </TouchableOpacity>
             <Image
               source={require('@/assets/images/Cofrinhodecasa_favicon.png')}
@@ -98,16 +100,14 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   flagButton: {
-    padding: 4,
+    padding: 6,
     borderRadius: 4,
     borderWidth: 2,
     borderColor: 'transparent',
+    backgroundColor: '#1a1a1a',
   },
   flagButtonActive: {
     borderColor: '#22c55e',
-  },
-  flagText: {
-    fontSize: 24,
   },
   favicon: {
     width: 40,
