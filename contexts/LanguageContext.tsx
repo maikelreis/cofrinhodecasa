@@ -1,5 +1,4 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { Platform } from 'react-native';
 
 type Language = 'en' | 'pt';
 
@@ -177,32 +176,23 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     loadLanguage();
   }, []);
 
-  const loadLanguage = async () => {
+  const loadLanguage = () => {
     try {
-      let savedLanguage: string | null = null;
-
-      if (Platform.OS === 'web') {
-        savedLanguage = localStorage.getItem('language');
-      } else {
-        const AsyncStorage = require('@react-native-async-storage/async-storage').default;
-        savedLanguage = await AsyncStorage.getItem('language');
-      }
-
-      if (savedLanguage === 'en' || savedLanguage === 'pt') {
-        setLanguageState(savedLanguage);
+      if (typeof window !== 'undefined' && window.localStorage) {
+        const savedLanguage = localStorage.getItem('language');
+        if (savedLanguage === 'en' || savedLanguage === 'pt') {
+          setLanguageState(savedLanguage);
+        }
       }
     } catch (error) {
       console.error('Error loading language:', error);
     }
   };
 
-  const setLanguage = async (lang: Language) => {
+  const setLanguage = (lang: Language) => {
     try {
-      if (Platform.OS === 'web') {
+      if (typeof window !== 'undefined' && window.localStorage) {
         localStorage.setItem('language', lang);
-      } else {
-        const AsyncStorage = require('@react-native-async-storage/async-storage').default;
-        await AsyncStorage.setItem('language', lang);
       }
       setLanguageState(lang);
     } catch (error) {
