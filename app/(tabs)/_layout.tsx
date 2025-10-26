@@ -1,9 +1,7 @@
 import { Tabs } from 'expo-router';
 import { Home, PlusCircle, PieChart, Settings, FolderOpen, PiggyBank } from 'lucide-react-native';
-import { Image, View, StyleSheet, TouchableOpacity } from 'react-native';
+import { Image, View, StyleSheet, TouchableOpacity, Platform } from 'react-native';
 import { useLanguage } from '@/contexts/LanguageContext';
-import USFlag from '@/assets/images/Flag_of_the_United_States.svg';
-import BrazilFlag from '@/assets/images/Flag_of_Brazil.svg';
 
 export default function TabLayout() {
   const { language, setLanguage, t } = useLanguage();
@@ -22,13 +20,37 @@ export default function TabLayout() {
               style={[styles.flagButton, language === 'en' && styles.flagButtonActive]}
               onPress={() => setLanguage('en')}
             >
-              <USFlag width={32} height={20} />
+              {Platform.OS === 'web' ? (
+                <img
+                  src={require('@/assets/images/Flag_of_the_United_States.svg')}
+                  width={32}
+                  height={20}
+                  alt="US Flag"
+                />
+              ) : (
+                <Image
+                  source={require('@/assets/images/Flag_of_the_United_States.svg')}
+                  style={styles.flagImage}
+                />
+              )}
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.flagButton, language === 'pt' && styles.flagButtonActive]}
               onPress={() => setLanguage('pt')}
             >
-              <BrazilFlag width={32} height={20} />
+              {Platform.OS === 'web' ? (
+                <img
+                  src={require('@/assets/images/Flag_of_Brazil.svg')}
+                  width={32}
+                  height={20}
+                  alt="Brazil Flag"
+                />
+              ) : (
+                <Image
+                  source={require('@/assets/images/Flag_of_Brazil.svg')}
+                  style={styles.flagImage}
+                />
+              )}
             </TouchableOpacity>
             <Image
               source={require('@/assets/images/Cofrinhodecasa_favicon.png')}
@@ -108,6 +130,10 @@ const styles = StyleSheet.create({
   },
   flagButtonActive: {
     borderColor: '#22c55e',
+  },
+  flagImage: {
+    width: 32,
+    height: 20,
   },
   favicon: {
     width: 40,
