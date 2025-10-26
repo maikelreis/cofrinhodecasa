@@ -1,6 +1,6 @@
 import { Tabs } from 'expo-router';
 import { Home, PlusCircle, PieChart, Settings, FolderOpen, PiggyBank } from 'lucide-react-native';
-import { Image, View, StyleSheet, TouchableOpacity, Platform } from 'react-native';
+import { Image, View, StyleSheet, TouchableOpacity } from 'react-native';
 import { useLanguage } from '@/contexts/LanguageContext';
 
 export default function TabLayout() {
@@ -20,37 +20,19 @@ export default function TabLayout() {
               style={[styles.flagButton, language === 'en' && styles.flagButtonActive]}
               onPress={() => setLanguage('en')}
             >
-              {Platform.OS === 'web' ? (
-                <img
-                  src={require('@/assets/images/Flag_of_the_United_States.svg')}
-                  width={32}
-                  height={20}
-                  alt="US Flag"
-                />
-              ) : (
-                <Image
-                  source={require('@/assets/images/Flag_of_the_United_States.svg')}
-                  style={styles.flagImage}
-                />
-              )}
+              <Image
+                source={require('@/assets/images/1024px-Flag_of_the_United_States.svg.png')}
+                style={styles.flagImage}
+              />
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.flagButton, language === 'pt' && styles.flagButtonActive]}
               onPress={() => setLanguage('pt')}
             >
-              {Platform.OS === 'web' ? (
-                <img
-                  src={require('@/assets/images/Flag_of_Brazil.svg')}
-                  width={32}
-                  height={20}
-                  alt="Brazil Flag"
-                />
-              ) : (
-                <Image
-                  source={require('@/assets/images/Flag_of_Brazil.svg')}
-                  style={styles.flagImage}
-                />
-              )}
+              <Image
+                source={require('@/assets/images/512px-Flag_of_Brazil.svg.png')}
+                style={styles.flagImage}
+              />
             </TouchableOpacity>
             <Image
               source={require('@/assets/images/Cofrinhodecasa_favicon.png')}
