@@ -69,8 +69,8 @@ export default function Auth() {
             style={styles.logo}
             resizeMode="contain"
           />
-          <Text style={styles.title}>Cofrinho de Casa</Text>
-          <Text style={styles.subtitle}>Family Expense Tracker</Text>
+          <Text style={styles.title}>Family Expense Tracker</Text>
+          <Text style={styles.subtitle}>Track your family's spending together</Text>
 
           {isSignUp && (
             <>
