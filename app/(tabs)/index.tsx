@@ -8,6 +8,7 @@ import {
   RefreshControl,
 } from 'react-native';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { supabase } from '@/lib/supabase';
 import { format } from 'date-fns';
 import { Trash2 } from 'lucide-react-native';
@@ -23,6 +24,7 @@ type Expense = {
 
 export default function Home() {
   const { user } = useAuth();
+  const { t } = useLanguage();
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -103,12 +105,12 @@ export default function Home() {
     <View style={styles.container}>
       {loading ? (
         <View style={styles.emptyContainer}>
-          <Text style={styles.emptyText}>Loading...</Text>
+          <Text style={styles.emptyText}>{t('home.loading')}</Text>
         </View>
       ) : expenses.length === 0 ? (
         <View style={styles.emptyContainer}>
-          <Text style={styles.emptyText}>No expenses yet</Text>
-          <Text style={styles.emptySubtext}>Add your first expense to get started</Text>
+          <Text style={styles.emptyText}>{t('home.noExpenses')}</Text>
+          <Text style={styles.emptySubtext}>{t('home.addFirst')}</Text>
         </View>
       ) : (
         <FlatList

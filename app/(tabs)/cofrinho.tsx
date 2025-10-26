@@ -13,6 +13,7 @@ import {
 import { Send, PiggyBank } from 'lucide-react-native';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { format, startOfMonth, endOfMonth, startOfYear, endOfYear, startOfWeek, endOfWeek } from 'date-fns';
 
 type Message = {
@@ -38,6 +39,7 @@ type CategoryLimit = {
 
 export default function CofrinhoScreen() {
   const { user } = useAuth();
+  const { t } = useLanguage();
   const [messages, setMessages] = useState<Message[]>([
     {
       id: '1',
@@ -236,8 +238,8 @@ export default function CofrinhoScreen() {
     >
       <View style={styles.header}>
         <PiggyBank size={32} color="#22c55e" />
-        <Text style={styles.headerTitle}>Cofrinho</Text>
-        <Text style={styles.headerSubtitle}>Seu assistente financeiro</Text>
+        <Text style={styles.headerTitle}>{t('cofrinho.title')}</Text>
+        <Text style={styles.headerSubtitle}>{t('cofrinho.subtitle')}</Text>
       </View>
 
       <ScrollView
@@ -265,7 +267,7 @@ export default function CofrinhoScreen() {
         {loading && (
           <View style={styles.loadingContainer}>
             <ActivityIndicator size="small" color="#22c55e" />
-            <Text style={styles.loadingText}>Cofrinho está pensando...</Text>
+            <Text style={styles.loadingText}>{t('cofrinho.thinking')}</Text>
           </View>
         )}
       </ScrollView>
@@ -275,7 +277,7 @@ export default function CofrinhoScreen() {
           style={styles.input}
           value={inputText}
           onChangeText={setInputText}
-          placeholder="Pergunte ao Cofrinho..."
+          placeholder={t('cofrinho.placeholder')}
           placeholderTextColor="#666"
           multiline
           maxLength={500}

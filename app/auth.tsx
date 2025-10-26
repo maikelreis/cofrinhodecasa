@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 export default function Auth() {
   const [isSignUp, setIsSignUp] = useState(false);
@@ -26,6 +27,7 @@ export default function Auth() {
 
   const { signIn, signUp } = useAuth();
   const router = useRouter();
+  const { t } = useLanguage();
 
   const handleAuth = async () => {
     setError('');
@@ -34,15 +36,15 @@ export default function Auth() {
     try {
       if (isSignUp) {
         if (!fullName) {
-          setError('Please enter your full name');
+          setError(t('auth.enterFullName'));
           return;
         }
         if (accountType === 'admin' && !familyName) {
-          setError('Please enter your family name');
+          setError(t('auth.enterFamilyName'));
           return;
         }
         if (accountType === 'family_member' && !inviteCode) {
-          setError('Please enter the invite code');
+          setError(t('auth.enterInviteCode'));
           return;
         }
         await signUp(email, password, fullName, accountType, familyName, inviteCode);
@@ -69,21 +71,21 @@ export default function Auth() {
             style={styles.logo}
             resizeMode="contain"
           />
-          <Text style={styles.title}>Family Expense Tracker</Text>
-          <Text style={styles.subtitle}>Track your family's spending together</Text>
+          <Text style={styles.title}>{t('auth.title')}</Text>
+          <Text style={styles.subtitle}>{t('auth.subtitle')}</Text>
 
           {isSignUp && (
             <>
               <TextInput
                 style={styles.input}
-                placeholder="Full Name"
+                placeholder={t('auth.fullName')}
                 placeholderTextColor="#666"
                 value={fullName}
                 onChangeText={setFullName}
                 autoCapitalize="words"
               />
 
-              <Text style={styles.label}>Tipo de Conta</Text>
+              <Text style={styles.label}>{t('auth.accountType')}</Text>
               <View style={styles.accountTypeContainer}>
                 <TouchableOpacity
                   style={[
@@ -98,7 +100,7 @@ export default function Auth() {
                       accountType === 'admin' && styles.accountTypeTextActive,
                     ]}
                   >
-                    Admin
+                    {t('auth.admin')}
                   </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
@@ -114,7 +116,7 @@ export default function Auth() {
                       accountType === 'family_member' && styles.accountTypeTextActive,
                     ]}
                   >
-                    Family Member
+                    {t('auth.familyMember')}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -122,7 +124,7 @@ export default function Auth() {
               {accountType === 'admin' && (
                 <TextInput
                   style={styles.input}
-                  placeholder="Family Name"
+                  placeholder={t('auth.familyName')}
                   placeholderTextColor="#666"
                   value={familyName}
                   onChangeText={setFamilyName}
@@ -133,7 +135,7 @@ export default function Auth() {
               {accountType === 'family_member' && (
                 <TextInput
                   style={styles.input}
-                  placeholder="Invite Code"
+                  placeholder={t('auth.inviteCode')}
                   placeholderTextColor="#666"
                   value={inviteCode}
                   onChangeText={(text) => setInviteCode(text.toUpperCase())}
@@ -146,7 +148,7 @@ export default function Auth() {
 
           <TextInput
             style={styles.input}
-            placeholder="Email"
+            placeholder={t('auth.email')}
             placeholderTextColor="#666"
             value={email}
             onChangeText={setEmail}
@@ -156,7 +158,7 @@ export default function Auth() {
 
           <TextInput
             style={styles.input}
-            placeholder="Password"
+            placeholder={t('auth.password')}
             placeholderTextColor="#666"
             value={password}
             onChangeText={setPassword}
@@ -172,13 +174,13 @@ export default function Auth() {
             disabled={loading}
           >
             <Text style={styles.buttonText}>
-              {loading ? 'Loading...' : isSignUp ? 'Sign Up' : 'Sign In'}
+              {loading ? t('auth.loading') : isSignUp ? t('auth.signUp') : t('auth.signIn')}
             </Text>
           </TouchableOpacity>
 
           <TouchableOpacity onPress={() => setIsSignUp(!isSignUp)} style={styles.switchButton}>
             <Text style={styles.switchText}>
-              {isSignUp ? 'Already have an account? Sign In' : "Don't have an account? Sign Up"}
+              {isSignUp ? t('auth.alreadyHaveAccount') : t('auth.dontHaveAccount')}
             </Text>
           </TouchableOpacity>
         </View>
