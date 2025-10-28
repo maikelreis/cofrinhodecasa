@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -12,6 +12,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { supabase } from '@/lib/supabase';
 import { format } from 'date-fns';
 import { Trash2 } from 'lucide-react-native';
+import { useFocusEffect } from '@react-navigation/native';
 
 type Expense = {
   id: string;
@@ -56,9 +57,11 @@ export default function Home() {
     }
   };
 
-  useEffect(() => {
-    loadExpenses();
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      loadExpenses();
+    }, [])
+  );
 
   const onRefresh = () => {
     setRefreshing(true);
