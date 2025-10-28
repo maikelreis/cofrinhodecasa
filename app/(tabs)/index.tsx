@@ -40,6 +40,8 @@ export default function Home() {
 
   const loadExpenses = async () => {
     try {
+      let cycleDay = billingCycleDay;
+
       const { data: profileData } = await supabase
         .from('profiles')
         .select('family_id')
@@ -54,6 +56,7 @@ export default function Home() {
           .maybeSingle();
 
         if (familyData?.billing_cycle_day) {
+          cycleDay = familyData.billing_cycle_day;
           setBillingCycleDay(familyData.billing_cycle_day);
         }
       }
@@ -65,8 +68,6 @@ export default function Home() {
 
       let startDate: Date;
       let endDate: Date;
-
-      const cycleDay = familyData?.billing_cycle_day || billingCycleDay;
 
       if (currentDay >= cycleDay) {
         startDate = new Date(currentYear, currentMonth, cycleDay);
