@@ -48,12 +48,14 @@ export default function Reports() {
       let startDate: Date;
       let endDate: Date;
 
-      if (currentDay >= billingCycleDay) {
-        startDate = new Date(currentYear, currentMonth, billingCycleDay);
-        endDate = new Date(currentYear, currentMonth + 1, billingCycleDay - 1);
+      const cycleDay = familyData?.billing_cycle_day || billingCycleDay;
+
+      if (currentDay >= cycleDay) {
+        startDate = new Date(currentYear, currentMonth, cycleDay);
+        endDate = new Date(currentYear, currentMonth + 1, cycleDay - 1);
       } else {
-        startDate = new Date(currentYear, currentMonth - 1, billingCycleDay);
-        endDate = new Date(currentYear, currentMonth, billingCycleDay - 1);
+        startDate = new Date(currentYear, currentMonth - 1, cycleDay);
+        endDate = new Date(currentYear, currentMonth, cycleDay - 1);
       }
 
       const startDateStr = startDate.toISOString().split('T')[0];

@@ -6,12 +6,14 @@ import {
   FlatList,
   TouchableOpacity,
   RefreshControl,
+  TextInput,
+  Modal,
 } from 'react-native';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { supabase } from '@/lib/supabase';
 import { format } from 'date-fns';
-import { Trash2 } from 'lucide-react-native';
+import { Trash2, Edit2, X } from 'lucide-react-native';
 import { useFocusEffect } from '@react-navigation/native';
 
 type Expense = {
@@ -19,6 +21,7 @@ type Expense = {
   description: string;
   amount: number;
   expense_date: string;
+  created_by: string;
   category: { name: string; color: string };
   profiles: { full_name: string };
 };
@@ -30,6 +33,10 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [billingCycleDay, setBillingCycleDay] = useState<number>(1);
+  const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
+  const [editDescription, setEditDescription] = useState('');
+  const [editAmount, setEditAmount] = useState('');
+  const [saving, setSaving] = useState(false);
 
   const loadExpenses = async () => {
     try {
@@ -59,12 +66,14 @@ export default function Home() {
       let startDate: Date;
       let endDate: Date;
 
-      if (currentDay >= billingCycleDay) {
-        startDate = new Date(currentYear, currentMonth, billingCycleDay);
-        endDate = new Date(currentYear, currentMonth + 1, billingCycleDay - 1);
+      const cycleDay = familyData?.billing_cycle_day || billingCycleDay;
+
+      if (currentDay >= cycleDay) {
+        startDate = new Date(currentYear, currentMonth, cycleDay);
+        endDate = new Date(currentYear, currentMonth + 1, cycleDay - 1);
       } else {
-        startDate = new Date(currentYear, currentMonth - 1, billingCycleDay);
-        endDate = new Date(currentYear, currentMonth, billingCycleDay - 1);
+        startDate = new Date(currentYear, currentMonth - 1, cycleDay);
+        endDate = new Date(currentYear, currentMonth, cycleDay - 1);
       }
 
       const startDateStr = startDate.toISOString().split('T')[0];
@@ -78,6 +87,7 @@ export default function Home() {
           description,
           amount,
           expense_date,
+          created_by,
           category:categories(name, color),
           profiles:created_by(full_name)
         `
@@ -119,29 +129,79 @@ export default function Home() {
     }
   };
 
-  const renderExpense = ({ item }: { item: Expense }) => (
-    <View style={styles.expenseItem}>
-      <View style={styles.expenseLeft}>
-        <View style={[styles.categoryDot, { backgroundColor: item.category?.color }]} />
-        <View style={styles.expenseInfo}>
-          <Text style={styles.expenseDescription}>{item.description}</Text>
-          <Text style={styles.expenseCategory}>{item.category?.name}</Text>
-          <Text style={styles.expenseMeta}>
-            {item.profiles?.full_name} • {format(new Date(item.expense_date), 'MMM dd, yyyy')}
-          </Text>
+  const openEditModal = (expense: Expense) => {
+    if (user?.id !== expense.created_by) return;
+    setEditingExpense(expense);
+    setEditDescription(expense.description);
+    setEditAmount(expense.amount.toString());
+  };
+
+  const closeEditModal = () => {
+    setEditingExpense(null);
+    setEditDescription('');
+    setEditAmount('');
+  };
+
+  const saveExpense = async () => {
+    if (!editingExpense) return;
+    setSaving(true);
+
+    try {
+      const { error } = await supabase
+        .from('expenses')
+        .update({
+          description: editDescription,
+          amount: parseFloat(editAmount),
+        })
+        .eq('id', editingExpense.id);
+
+      if (error) throw error;
+      closeEditModal();
+      loadExpenses();
+    } catch (error: any) {
+      console.error('Error updating expense:', error);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const renderExpense = ({ item }: { item: Expense }) => {
+    const isOwner = user?.id === item.created_by;
+
+    return (
+      <View style={styles.expenseItem}>
+        <View style={styles.expenseLeft}>
+          <View style={[styles.categoryDot, { backgroundColor: item.category?.color }]} />
+          <View style={styles.expenseInfo}>
+            <Text style={styles.expenseDescription}>{item.description}</Text>
+            <Text style={styles.expenseCategory}>{item.category?.name}</Text>
+            <Text style={styles.expenseMeta}>
+              {item.profiles?.full_name} • {format(new Date(item.expense_date), 'MMM dd, yyyy')}
+            </Text>
+          </View>
+        </View>
+        <View style={styles.expenseRight}>
+          <Text style={styles.expenseAmount}>R$ {Number(item.amount).toFixed(2)}</Text>
+          {isOwner && (
+            <View style={styles.actionButtons}>
+              <TouchableOpacity
+                onPress={() => openEditModal(item)}
+                style={styles.editButton}
+              >
+                <Edit2 size={18} color="#22c55e" />
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => deleteExpense(item.id, item.created_by)}
+                style={styles.deleteButton}
+              >
+                <Trash2 size={18} color="#ef4444" />
+              </TouchableOpacity>
+            </View>
+          )}
         </View>
       </View>
-      <View style={styles.expenseRight}>
-        <Text style={styles.expenseAmount}>R$ {Number(item.amount).toFixed(2)}</Text>
-        <TouchableOpacity
-          onPress={() => deleteExpense(item.id, item.profiles as any)}
-          style={styles.deleteButton}
-        >
-          <Trash2 size={18} color="#ef4444" />
-        </TouchableOpacity>
-      </View>
-    </View>
-  );
+    );
+  };
 
   return (
     <View style={styles.container}>
@@ -163,6 +223,53 @@ export default function Home() {
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         />
       )}
+
+      <Modal
+        visible={editingExpense !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={closeEditModal}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Edit Expense</Text>
+              <TouchableOpacity onPress={closeEditModal}>
+                <X size={24} color="#fff" />
+              </TouchableOpacity>
+            </View>
+
+            <Text style={styles.label}>Description</Text>
+            <TextInput
+              style={styles.input}
+              value={editDescription}
+              onChangeText={setEditDescription}
+              placeholder="Description"
+              placeholderTextColor="#666"
+            />
+
+            <Text style={styles.label}>Amount (R$)</Text>
+            <TextInput
+              style={styles.input}
+              value={editAmount}
+              onChangeText={setEditAmount}
+              placeholder="Amount"
+              placeholderTextColor="#666"
+              keyboardType="decimal-pad"
+            />
+
+            <TouchableOpacity
+              style={[styles.saveButton, saving && styles.saveButtonDisabled]}
+              onPress={saveExpense}
+              disabled={saving}
+            >
+              <Text style={styles.saveButtonText}>
+                {saving ? 'Saving...' : 'Save Changes'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -222,8 +329,70 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: 'bold',
   },
+  actionButtons: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  editButton: {
+    padding: 4,
+  },
   deleteButton: {
     padding: 4,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 16,
+  },
+  modalContent: {
+    backgroundColor: '#1a1a1a',
+    borderRadius: 12,
+    padding: 24,
+    width: '100%',
+    maxWidth: 400,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 24,
+  },
+  modalTitle: {
+    color: '#fff',
+    fontSize: 20,
+    fontWeight: 'bold',
+  },
+  label: {
+    color: '#999',
+    fontSize: 14,
+    marginBottom: 8,
+    marginTop: 12,
+  },
+  input: {
+    backgroundColor: '#0a0a0a',
+    borderWidth: 1,
+    borderColor: '#333',
+    borderRadius: 8,
+    padding: 12,
+    fontSize: 16,
+    color: '#fff',
+  },
+  saveButton: {
+    backgroundColor: '#22c55e',
+    borderRadius: 8,
+    padding: 16,
+    alignItems: 'center',
+    marginTop: 24,
+  },
+  saveButtonDisabled: {
+    opacity: 0.5,
+  },
+  saveButtonText: {
+    color: '#000',
+    fontSize: 16,
+    fontWeight: 'bold',
   },
   emptyContainer: {
     flex: 1,
