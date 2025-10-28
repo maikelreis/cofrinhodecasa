@@ -33,6 +33,7 @@ type Profile = {
 type Family = {
   name: string;
   invite_code: string;
+  billing_cycle_day: number;
 };
 
 export default function Settings() {
@@ -103,7 +104,7 @@ export default function Settings() {
       if (profileData?.family_id) {
         const { data: familyData, error: familyError } = await supabase
           .from('families')
-          .select('name, invite_code')
+          .select('name, invite_code, billing_cycle_day')
           .eq('id', profileData.family_id)
           .maybeSingle();
 
@@ -136,6 +137,20 @@ export default function Settings() {
       await loadProfile();
     } catch (error: any) {
       console.error('Error regenerating invite code:', error);
+    }
+  };
+
+  const updateBillingCycleDay = async (day: number) => {
+    try {
+      const { error } = await supabase
+        .from('families')
+        .update({ billing_cycle_day: day })
+        .eq('id', profile?.family_id);
+
+      if (error) throw error;
+      await loadProfile();
+    } catch (error: any) {
+      console.error('Error updating billing cycle day:', error);
     }
   };
 
@@ -259,6 +274,35 @@ export default function Settings() {
             <TouchableOpacity style={styles.regenerateButton} onPress={regenerateInviteCode}>
               <Text style={styles.regenerateButtonText}>Regenerate Invite Code</Text>
             </TouchableOpacity>
+
+            <View style={styles.billingCycleSection}>
+              <Text style={styles.familyLabel}>Fechamento Cartão (Dia do Mês)</Text>
+              <Text style={styles.helpText}>Expenses will be shown from this day of previous month until this day of current month</Text>
+              <View style={styles.daySelector}>
+                {[...Array(28)].map((_, i) => {
+                  const day = i + 1;
+                  return (
+                    <TouchableOpacity
+                      key={day}
+                      style={[
+                        styles.dayButton,
+                        family.billing_cycle_day === day && styles.dayButtonSelected,
+                      ]}
+                      onPress={() => updateBillingCycleDay(day)}
+                    >
+                      <Text
+                        style={[
+                          styles.dayButtonText,
+                          family.billing_cycle_day === day && styles.dayButtonTextSelected,
+                        ]}
+                      >
+                        {day}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
           </View>
         )}
 
@@ -537,5 +581,39 @@ const styles = StyleSheet.create({
     fontSize: 14,
     marginTop: 8,
     textAlign: 'center',
+  },
+  billingCycleSection: {
+    marginTop: 24,
+    paddingTop: 16,
+    borderTopWidth: 1,
+    borderTopColor: '#333',
+  },
+  daySelector: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 12,
+  },
+  dayButton: {
+    width: 44,
+    height: 44,
+    backgroundColor: '#0a0a0a',
+    borderWidth: 1,
+    borderColor: '#333',
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dayButtonSelected: {
+    backgroundColor: '#22c55e',
+    borderColor: '#22c55e',
+  },
+  dayButtonText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  dayButtonTextSelected: {
+    color: '#000',
   },
 });

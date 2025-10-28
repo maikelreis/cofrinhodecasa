@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, RefreshControl } from 'react-native';
 import { supabase } from '@/lib/supabase';
+import { useAuth } from '@/contexts/AuthContext';
 
 type CategoryReport = {
   category_id: string;
@@ -12,13 +13,52 @@ type CategoryReport = {
 };
 
 export default function Reports() {
+  const { user } = useAuth();
   const [reports, setReports] = useState<CategoryReport[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [totalSpent, setTotalSpent] = useState(0);
+  const [billingCycleDay, setBillingCycleDay] = useState<number>(1);
 
   const loadReports = async () => {
     try {
+      const { data: profileData } = await supabase
+        .from('profiles')
+        .select('family_id, id')
+        .eq('id', user?.id)
+        .maybeSingle();
+
+      if (profileData?.family_id) {
+        const { data: familyData } = await supabase
+          .from('families')
+          .select('billing_cycle_day')
+          .eq('id', profileData.family_id)
+          .maybeSingle();
+
+        if (familyData?.billing_cycle_day) {
+          setBillingCycleDay(familyData.billing_cycle_day);
+        }
+      }
+
+      const today = new Date();
+      const currentDay = today.getDate();
+      const currentMonth = today.getMonth();
+      const currentYear = today.getFullYear();
+
+      let startDate: Date;
+      let endDate: Date;
+
+      if (currentDay >= billingCycleDay) {
+        startDate = new Date(currentYear, currentMonth, billingCycleDay);
+        endDate = new Date(currentYear, currentMonth + 1, billingCycleDay - 1);
+      } else {
+        startDate = new Date(currentYear, currentMonth - 1, billingCycleDay);
+        endDate = new Date(currentYear, currentMonth, billingCycleDay - 1);
+      }
+
+      const startDateStr = startDate.toISOString().split('T')[0];
+      const endDateStr = endDate.toISOString().split('T')[0];
+
       const { data: categories, error: catError } = await supabase
         .from('categories')
         .select('id, name, limit_amount, color');
@@ -27,7 +67,9 @@ export default function Reports() {
 
       const { data: expenses, error: expError } = await supabase
         .from('expenses')
-        .select('category_id, amount');
+        .select('category_id, amount')
+        .gte('expense_date', startDateStr)
+        .lte('expense_date', endDateStr);
 
       if (expError) throw expError;
 

@@ -29,9 +29,47 @@ export default function Home() {
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [billingCycleDay, setBillingCycleDay] = useState<number>(1);
 
   const loadExpenses = async () => {
     try {
+      const { data: profileData } = await supabase
+        .from('profiles')
+        .select('family_id')
+        .eq('id', user?.id)
+        .maybeSingle();
+
+      if (profileData?.family_id) {
+        const { data: familyData } = await supabase
+          .from('families')
+          .select('billing_cycle_day')
+          .eq('id', profileData.family_id)
+          .maybeSingle();
+
+        if (familyData?.billing_cycle_day) {
+          setBillingCycleDay(familyData.billing_cycle_day);
+        }
+      }
+
+      const today = new Date();
+      const currentDay = today.getDate();
+      const currentMonth = today.getMonth();
+      const currentYear = today.getFullYear();
+
+      let startDate: Date;
+      let endDate: Date;
+
+      if (currentDay >= billingCycleDay) {
+        startDate = new Date(currentYear, currentMonth, billingCycleDay);
+        endDate = new Date(currentYear, currentMonth + 1, billingCycleDay - 1);
+      } else {
+        startDate = new Date(currentYear, currentMonth - 1, billingCycleDay);
+        endDate = new Date(currentYear, currentMonth, billingCycleDay - 1);
+      }
+
+      const startDateStr = startDate.toISOString().split('T')[0];
+      const endDateStr = endDate.toISOString().split('T')[0];
+
       const { data, error } = await supabase
         .from('expenses')
         .select(
@@ -44,8 +82,9 @@ export default function Home() {
           profiles:created_by(full_name)
         `
         )
-        .order('expense_date', { ascending: false })
-        .limit(50);
+        .gte('expense_date', startDateStr)
+        .lte('expense_date', endDateStr)
+        .order('expense_date', { ascending: false });
 
       if (error) throw error;
       setExpenses(data || []);
