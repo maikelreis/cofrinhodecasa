@@ -119,28 +119,37 @@ Deno.serve(async (req: Request) => {
       }
     });
 
-    let usersQuery = supabaseClient
+    const { data: alertSettings, error: usersError } = await supabaseClient
       .from("alert_settings")
-      .select("user_id, email_enabled, push_enabled, telegram_enabled, threshold_70, threshold_85, threshold_95")
-      .neq("telegram_chat_id", null);
-
-    const { data: alertSettings, error: usersError } = await usersQuery;
+      .select("user_id, email_enabled, push_enabled, telegram_enabled, threshold_70, threshold_85, threshold_95");
 
     if (usersError) throw usersError;
 
     const { data: profiles, error: profilesError } = await supabaseClient
       .from("profiles")
-      .select("id, telegram_chat_id, family_id");
+      .select("id, telegram_chat_id, family_id, email");
 
     if (profilesError) throw profilesError;
 
     const notificationsSent: any[] = [];
 
+    console.log(`Found ${alerts.length} alerts to process`);
+    console.log(`Found ${alertSettings?.length || 0} alert settings`);
+    console.log(`Found ${profiles?.length || 0} profiles`);
+
     for (const alert of alerts) {
+      console.log(`Processing alert for category: ${alert.category_name} at ${alert.percentage}%`);
+
       for (const settings of alertSettings || []) {
         const profile = profiles?.find(p => p.id === settings.user_id);
 
-        if (!profile || profile.family_id !== alert.family_id) {
+        if (!profile) {
+          console.log(`No profile found for user_id: ${settings.user_id}`);
+          continue;
+        }
+
+        if (profile.family_id !== alert.family_id) {
+          console.log(`Family mismatch: profile family ${profile.family_id} vs alert family ${alert.family_id}`);
           continue;
         }
 
@@ -149,10 +158,18 @@ Deno.serve(async (req: Request) => {
           (alert.alert_level === "85" && settings.threshold_85) ||
           (alert.alert_level === "95" && settings.threshold_95);
 
-        if (shouldNotify && settings.telegram_enabled && profile.telegram_chat_id) {
-          const emoji = alert.alert_level === "95" ? "🚨" : alert.alert_level === "85" ? "⚠️" : "📊";
-          const message = `${emoji} *Budget Alert*\n\n*Category:* ${alert.category_name}\n*Usage:* ${alert.percentage}%\n*Spent:* R$ ${alert.spent.toFixed(2)}\n*Limit:* R$ ${alert.limit.toFixed(2)}\n\nThreshold: ${alert.alert_level}%`;
+        console.log(`Should notify user ${settings.user_id}: ${shouldNotify} (level: ${alert.alert_level})`);
+        console.log(`Settings - telegram: ${settings.telegram_enabled}, email: ${settings.email_enabled}`);
 
+        if (!shouldNotify) {
+          continue;
+        }
+
+        const emoji = alert.alert_level === "95" ? "\ud83d\udea8" : alert.alert_level === "85" ? "\u26a0\ufe0f" : "\ud83d\udcca";
+        const message = `${emoji} *Budget Alert*\n\n*Category:* ${alert.category_name}\n*Usage:* ${alert.percentage}%\n*Spent:* R$ ${alert.spent.toFixed(2)}\n*Limit:* R$ ${alert.limit.toFixed(2)}\n\nThreshold: ${alert.alert_level}%`;
+
+        if (settings.telegram_enabled && profile.telegram_chat_id) {
+          console.log(`Sending Telegram notification to ${profile.telegram_chat_id}`);
           const sent = await sendTelegramMessage(profile.telegram_chat_id, message);
 
           if (sent) {
@@ -163,10 +180,19 @@ Deno.serve(async (req: Request) => {
               percentage: alert.percentage,
               alert_level: alert.alert_level,
             });
+            console.log(`Telegram notification sent successfully`);
+          } else {
+            console.log(`Failed to send Telegram notification`);
           }
+        }
+
+        if (settings.email_enabled && profile.email) {
+          console.log(`Email notifications not yet implemented for ${profile.email}`);
         }
       }
     }
+
+    console.log(`Total notifications sent: ${notificationsSent.length}`);
 
     return new Response(
       JSON.stringify({
